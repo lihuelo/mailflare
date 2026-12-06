@@ -27,8 +27,8 @@ function toView(domain: ResendDomain | null, zoneManaged: boolean, missingDns: n
 	};
 }
 
-async function requireResendKey(env: CloudflareEnv, _domain?: DomainRow): Promise<ResendClient> {
-	return getResendClient(env);
+async function requireResendKey(env: CloudflareEnv, domain?: DomainRow): Promise<ResendClient> {
+	return getResendClient(env, domain?.hostname);
 }
 
 export async function getResendDomainView(env: CloudflareEnv, domain: DomainRow): Promise<ResendDomainView> {
@@ -47,7 +47,7 @@ const stripQuotes = (value: string) => value.replace(/^"|"$/g, "").trim().toLowe
  * null when that cannot be checked (no key, or a send-only key).
  */
 export async function getResendDomainStatus(env: CloudflareEnv, domain: DomainRow): Promise<string | null> {
-	const { apiKey } = await getResendKeyStatus(env);
+	const { apiKey } = await getResendKeyStatus(env, domain.hostname);
 	if (!apiKey) return null;
 	const client = resendClient(env, apiKey);
 	try {
@@ -73,7 +73,7 @@ async function deleteRecordsFromZone(env: CloudflareEnv, domain: DomainRow, reco
  * when the domain still receives through Resend only sending is switched off.
  */
 export async function removeResendConfig(env: CloudflareEnv, domain: DomainRow): Promise<void> {
-	const client = await getResendClient(env);
+	const client = await getResendClient(env, domain.hostname);
 	const resend = await findResendDomain(client, domain.hostname);
 	if (!resend) return;
 	if (domain.receivingProvider === "resend") {

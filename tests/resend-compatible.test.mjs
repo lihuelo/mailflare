@@ -34,7 +34,7 @@ await build({
 		},
 	}],
 });
-const { sendThroughProvider } = await import(pathToFileURL(join(outDir, "outbound-provider.mjs")).href);
+const { sendThroughProvider, getResendKeyStatus, getResendClient } = await import(pathToFileURL(join(outDir, "outbound-provider.mjs")).href);
 await build({
 	entryPoints: [join(root, "src/lib/email/resend-api.ts")],
 	outfile: join(outDir, "resend-api.mjs"),
@@ -130,4 +130,12 @@ test("createResendWebhook keeps email.received as the default and takes other ev
 	await resendApi.createResendWebhook(client, "https://app.example/api/inbound/resend");
 	await resendApi.createResendWebhook(client, "https://app.example/api/provider-events/resend", ["email.bounced", "email.complained"]);
 	assert.deepEqual(calls.map((call) => call.events), [["email.received"], ["email.bounced", "email.complained"]]);
+});
+
+
+test("Christa uses only its scoped key, including case-normalized hostnames", async () => {
+ const env = { RESEND_API_KEY: "re_quatro", RESEND_API_KEY_CHRISTACERAMICS_COM: " re_christa " };
+ assert.equal((await getResendClient(env, "CHRISTACERAMICS.COM")).apiKey, "re_christa");
+ assert.deepEqual(await getResendKeyStatus({ RESEND_API_KEY: "re_quatro" }, "christaceramics.com"), {configured:false,source:null,apiKey:null});
+ await assert.rejects(() => getResendClient({ RESEND_API_KEY: "re_quatro" }, "christaceramics.com"), /no API key/);
 });

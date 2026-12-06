@@ -9,7 +9,7 @@ import { getResendKeyStatus } from "@/lib/email/outbound-provider";
 export async function getDomainSetupSnapshot(env: CloudflareEnv, domain: DomainRow, primaryAdmin: boolean): Promise<DomainSetupSnapshot> {
 	const [states, key, aws] = await Promise.all([
 		readSavedProviderStates(env, domain),
-		getResendKeyStatus(env),
+		getResendKeyStatus(env, domain.hostname),
 		primaryAdmin ? getAwsConfigStatus(env) : null,
 	]);
 	if (!primaryAdmin) delete states["aws-report"];

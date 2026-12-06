@@ -10,10 +10,16 @@ import type { OutboundProviderConfig, OutboundProviderMessage, ResendKeyStatus }
 /**
  * Each domain picks its own sender: Cloudflare Email Sending, Resend, or none
  * (receive-only). Receiving and storage always stay on Cloudflare. The Resend key
- * is shared by every domain; a RESEND_API_KEY secret wins, so it never has to be
+ * defaults to RESEND_API_KEY. Christa Ceramics uses its own sending-only secret,
+ * RESEND_API_KEY_CHRISTACERAMICS_COM. Secrets never have to be
  * stored in the database, and the admin setting is used without one.
  */
-export async function getResendKeyStatus(env: CloudflareEnv): Promise<ResendKeyStatus & { apiKey: string | null }> {
+export async function getResendKeyStatus(env: CloudflareEnv, hostname?: string): Promise<ResendKeyStatus & { apiKey: string | null }> {
+	// Keep the Christa credential isolated and fail closed if it is absent.
+	if (hostname?.toLowerCase() === "christaceramics.com") {
+		const apiKey = (env as { RESEND_API_KEY_CHRISTACERAMICS_COM?: string }).RESEND_API_KEY_CHRISTACERAMICS_COM?.trim() || null;
+		return { configured: !!apiKey, source: apiKey ? "environment" : null, apiKey };
+	}
 	const [settings] = await getDb(env)
 		.select({ resendApiKey: appSettings.resendApiKey })
 		.from(appSettings)
@@ -28,8 +34,8 @@ export async function getResendKeyStatus(env: CloudflareEnv): Promise<ResendKeyS
 	};
 }
 
-export async function getResendClient(env: CloudflareEnv): Promise<ResendClient> {
-	const { apiKey } = await getResendKeyStatus(env);
+export async function getResendClient(env: CloudflareEnv, hostname?: string): Promise<ResendClient> {
+	const { apiKey } = await getResendKeyStatus(env, hostname);
 	if (!apiKey) throw new Error("Resend is selected but no API key is configured");
 	return resendClient(env, apiKey);
 }
@@ -43,7 +49,7 @@ export async function getOutboundProviderConfig(env: CloudflareEnv, fromAddress:
 	if (!domain || domain.provider === "none") {
 		throw new Error(`Sending is not set up for ${hostname ?? "this domain"}. Choose a sending provider on the Domains page.`);
 	}
-	if (domain.provider === "resend") return { provider: "resend", apiKey: (await getResendClient(env)).apiKey };
+	if (domain.provider === "resend") return { provider: "resend", apiKey: (await getResendClient(env, hostname)).apiKey };
 	if (domain.provider === "ses") return { provider: "ses", config: await requireAwsConfig(env) };
 	return { provider: "cloudflare" };
 }
