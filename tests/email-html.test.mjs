@@ -191,3 +191,15 @@ test("styled signatures are deterministic and editor copies are inert but export
 	assert.match(prepareEmailHtml(preview, { forOutgoing: true }).html, /\.signature\{color:red;background:url\(https:\/\/remote.example\/bg\)/);
 	assert.equal(sanitizeEditorHtml(prepareEmailHtml(preview, { forOutgoing: true }).html), preview);
 });
+
+test("institutional logo previews locally and exports its public URL", () => {
+ const url = "https://quatroauroras.com.br/assets/quatro-auroras-email.png";
+ const preview = sanitizeEditorHtml(`<img src="${url}">`);
+ assert.match(preview, /src="data:image\/png;base64,/);
+ assert.ok(preview.includes(`data-mailflare-src="${url}"`));
+ const outgoing = prepareEmailHtml(preview, { forOutgoing: true }).html;
+ assert.ok(outgoing.includes(`src="${url}"`));
+ assert.doesNotMatch(outgoing, /data:image\/png|data-mailflare-src/);
+ const other = sanitizeEditorHtml('<img src="https://remote.example/tracker.png">');
+ assert.doesNotMatch(other, / src="https:/);
+});
